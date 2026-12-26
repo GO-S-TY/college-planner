@@ -141,11 +141,32 @@ Widget examCard(ShellState a, Exam e) {
   final d = parseDs(e.date) ?? today();
   final ec = examColor(e);
   final cdColor = (e.done || n < 0) ? C.muted : (n <= 3 ? C.red : C.orangeD);
+  final tail = <Widget>[
+        SizedBox(
+          width: 86,
+          child: Column(children: [
+            Text(e.done ? '✓' : (n < 0 ? '—' : '$n'), style: ts(28, w: w8, c: cdColor, h: 1)),
+            SizedBox(height: 3),
+            Text(
+              e.done ? 'DONE' : (n < 0 ? 'FINISHED' : (n == 0 ? 'TODAY' : (n == 1 ? 'DAY LEFT' : 'DAYS LEFT'))),
+              style: ts(11.5, w: w8, c: C.muted),
+            ),
+          ]),
+        ),
+        IconBtn('pencil', tooltip: 'Edit', onTap: () => openForm(a.context, s, 'exam', id: e.id)),
+        IconBtn('trash', tooltip: 'Delete', onTap: () async {
+          if (await confirmDialog(a.context, 'Delete this exam?')) {
+            s.data.exams.remove(e);
+            await s.changed();
+          }
+        }),
+      ];
   return Opacity(
     opacity: (e.done || n < 0) ? .55 : 1,
     child: Panel(
       border: ec?.withValues(alpha: .7),
-      child: Row(children: [
+      child: Column(children: [
+      Row(children: [
         Checkbox(
           value: e.done,
           onChanged: (_) {
@@ -156,7 +177,7 @@ Widget examCard(ShellState a, Exam e) {
         ),
         const SizedBox(width: 10),
         DateBox(d, color: ec),
-        const SizedBox(width: 20),
+        SizedBox(width: a.phone ? 12 : 20),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
@@ -183,25 +204,9 @@ Widget examCard(ShellState a, Exam e) {
             if (e.notes.isNotEmpty) Padding(padding: EdgeInsets.only(top: 8), child: Text(e.notes, style: ts(13.5, c: C.body))),
           ]),
         ),
-        SizedBox(width: 12),
-        SizedBox(
-          width: 86,
-          child: Column(children: [
-            Text(e.done ? '✓' : (n < 0 ? '—' : '$n'), style: ts(28, w: w8, c: cdColor, h: 1)),
-            SizedBox(height: 3),
-            Text(
-              e.done ? 'DONE' : (n < 0 ? 'FINISHED' : (n == 0 ? 'TODAY' : (n == 1 ? 'DAY LEFT' : 'DAYS LEFT'))),
-              style: ts(11.5, w: w8, c: C.muted),
-            ),
-          ]),
-        ),
-        IconBtn('pencil', tooltip: 'Edit', onTap: () => openForm(a.context, s, 'exam', id: e.id)),
-        IconBtn('trash', tooltip: 'Delete', onTap: () async {
-          if (await confirmDialog(a.context, 'Delete this exam?')) {
-            s.data.exams.remove(e);
-            await s.changed();
-          }
-        }),
+        if (!a.phone) ...[const SizedBox(width: 12), ...tail],
+      ]),
+      if (a.phone) Row(mainAxisAlignment: MainAxisAlignment.end, children: tail),
       ]),
     ),
   );
@@ -210,7 +215,7 @@ Widget examCard(ShellState a, Exam e) {
 Widget _iconText(String icon, String text, {Color? c, double size = 13.5}) => Row(mainAxisSize: MainAxisSize.min, children: [
       SketchIcon(icon, size: 16, color: c ?? C.muted),
       const SizedBox(width: 6),
-      Text(text, style: ts(size, c: c ?? C.muted)),
+      Flexible(child: Text(text, style: ts(size, c: c ?? C.muted))),
     ]);
 
 /* ======================= HOME ======================= */
@@ -228,6 +233,7 @@ Widget homePage(ShellState a) {
       padding: const EdgeInsets.fromLTRB(36, 34, 36, 34),
       child: Flex(
         direction: a.wide ? Axis.horizontal : Axis.vertical,
+        mainAxisSize: a.wide ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: a.wide ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
           Flexible(
@@ -904,8 +910,8 @@ Widget lessonCard(ShellState a, Lesson l) {
               ),
               muted(fsize(f.size), size: 12),
               IconBtn('download', size: 17, tooltip: 'Save a copy to Downloads', onTap: () async {
-                final p = await s.downloadFile(f);
-                if (a.mounted) toast(a.context, p == null ? 'File not found' : 'Saved to Downloads');
+                final ok = await s.downloadFile(f);
+                if (a.mounted) toast(a.context, ok ? 'Saved to Downloads' : 'File not found');
               }),
               IconBtn('x', size: 16, tooltip: 'Remove', onTap: () async {
                 if (await confirmDialog(a.context, 'Remove this file?', ok: 'Remove')) await s.removeFile(l, f);
@@ -916,10 +922,10 @@ Widget lessonCard(ShellState a, Lesson l) {
       gap(14),
       Hoverable(
         onTap: () async {
-          final picked = await Store.pickFiles();
+          final picked = await s.backend.pickFiles();
           if (picked.isEmpty) return;
           final n = await s.addFiles(l, picked);
-          if (a.mounted) toast(a.context, '$n file${n == 1 ? '' : 's'} added');
+          if (a.mounted) toast(a.context, n < picked.length ? '${picked.length - n} of ${picked.length} files could not be saved' : '$n file${n == 1 ? '' : 's'} added');
         },
         builder: (h) => Container(
           padding: const EdgeInsets.all(12),
@@ -976,7 +982,9 @@ Widget calendarPage(ShellState a) {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: isSel ? C.orange : Colors.transparent, width: 2),
           ),
-          child: ClipRect(
+          // a busy day is cut off at the bottom; tapping it shows everything
+          child: SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Align(
                 alignment: Alignment.topLeft,
@@ -1059,11 +1067,9 @@ Widget calendarPage(ShellState a) {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         CardTitle(
           fmtLong(sel),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          trailing: Wrap(spacing: 8, runSpacing: 8, children: [
             SoftButton('Open day', icon: 'chevR', onTap: () => a.openDay(sel)),
-            const SizedBox(width: 8),
             SoftButton('Exam', icon: 'plus', onTap: () => openForm(a.context, s, 'exam', preset: {'date': sel})),
-            const SizedBox(width: 8),
             SoftButton('Task', icon: 'plus', onTap: () => openForm(a.context, s, 'task', preset: {'due': sel})),
           ]),
         ),
@@ -1447,21 +1453,22 @@ Widget classLines(Store s, List<ClassSlot> list, {bool details = false}) {
     for (final x in list)
       Padding(
         padding: const EdgeInsets.only(bottom: 3),
-        child: Row(children: [
-          Dot(hexColor(s.slotColor(x)), size: 9),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              s.course(x.courseId)?.name ?? 'Subject',
-              textDirection: dirOf(s.course(x.courseId)?.name ?? ''),
-              overflow: TextOverflow.ellipsis,
-              style: ts(13.5, w: w8, c: C.body),
+        child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Dot(hexColor(s.slotColor(x)), size: 9),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                s.course(x.courseId)?.name ?? 'Subject',
+                textDirection: dirOf(s.course(x.courseId)?.name ?? ''),
+                overflow: TextOverflow.ellipsis,
+                style: ts(13.5, w: w8, c: C.body),
+              ),
             ),
-          ),
+          ]),
           if (kindLabel(x.kind).isNotEmpty) Text('  · ${kindLabel(x.kind)}', style: ts(12.5, w: w7, c: C.muted)),
           if (details && x.room.isNotEmpty) Text('  · ${x.room}', style: ts(12.5, w: w7, c: C.muted)),
-          if (details && x.teacher.isNotEmpty)
-            Flexible(child: Text('  · ${x.teacher}', overflow: TextOverflow.ellipsis, style: ts(12.5, w: w7, c: C.muted))),
+          if (details && x.teacher.isNotEmpty) Text('  · ${x.teacher}', overflow: TextOverflow.ellipsis, style: ts(12.5, w: w7, c: C.muted)),
         ]),
       ),
   ]);

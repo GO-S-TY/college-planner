@@ -48,7 +48,7 @@ Widget averagePage(ShellState a) {
     border: Colors.transparent,
     padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [SketchIcon('star', size: 18, color: C.red), const SizedBox(width: 8), Text('CUMULATIVE AVERAGE · LOWEST POSSIBLE', style: ts(12.5, w: w8, c: C.red, ls: .8))]),
+      Row(children: [SketchIcon('star', size: 18, color: C.red), const SizedBox(width: 8), Flexible(child: Text('CUMULATIVE AVERAGE · LOWEST POSSIBLE', style: ts(12.5, w: w8, c: C.red, ls: .8)))]),
       const SizedBox(height: 10),
       Wrap(spacing: 18, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.end, children: [
         Text(pct(total.avg), style: ts(46, w: w8, h: 1)),
@@ -158,7 +158,7 @@ Widget _stagePanel(ShellState a, int st) {
           ),
         ]),
       ),
-      if (rows.isNotEmpty)
+      if (rows.isNotEmpty && a.wide)
         Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 2),
           child: Row(children: [
@@ -171,7 +171,7 @@ Widget _stagePanel(ShellState a, int st) {
             const SizedBox(width: 44),
           ]),
         ),
-      for (final c in rows) GpaRow(key: ValueKey(c.id), store: s, course: c),
+      for (final c in rows) GpaRow(key: ValueKey(c.id), store: s, course: c, wide: a.wide),
       const SizedBox(height: 8),
       Align(alignment: Alignment.centerLeft, child: SoftButton('Add course', icon: 'plus', onTap: () => addCourse(sem))),
     ]);
@@ -179,15 +179,12 @@ Widget _stagePanel(ShellState a, int st) {
 
   return Panel(
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Stage $st', style: ts(19, w: w8)),
-            muted(stageNames[st - 1], size: 13, w: w7),
-          ]),
-        ),
+      Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 16, runSpacing: 10, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Stage $st', style: ts(19, w: w8)),
+          muted(stageNames[st - 1], size: 13, w: w7),
+        ]),
         SoftButton('Add my subjects', icon: 'cap', onTap: addMySubjects),
-        const SizedBox(width: 16),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(pct(r.avg), style: ts(24, w: w8, c: b == null ? C.muted : bandColor(b.code))),
           muted(b == null ? 'no grades yet' : '${b.name} · ${fmtN(r.units)} units', size: 12, w: w7),
@@ -205,7 +202,8 @@ const _unitsW = 74.0, _gradeW = 210.0, _markW = 74.0;
 class GpaRow extends StatefulWidget {
   final Store store;
   final GpaCourse course;
-  const GpaRow({super.key, required this.store, required this.course});
+  final bool wide;
+  const GpaRow({super.key, required this.store, required this.course, required this.wide});
   @override
   State<GpaRow> createState() => _GpaRowState();
 }
@@ -234,7 +232,20 @@ class _GpaRowState extends State<GpaRow> {
     final v = c.value;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(children: [
+      child: Builder(builder: (context) {
+        final cells = _cells(v);
+        if (widget.wide) return Row(children: [...cells]);
+        // phones: the name on its own line, then units, grade and mark
+        return Column(children: [
+          Row(children: [cells[0], cells[7], cells[8]]),
+          const SizedBox(height: 6),
+          Row(children: [cells[2], cells[1], Expanded(child: cells[4]), cells[5], cells[6]]),
+        ]);
+      }),
+    );
+  }
+
+  List<Widget> _cells(double? v) => [
         Expanded(
           child: TextField(
             controller: name,
@@ -306,7 +317,5 @@ class _GpaRowState extends State<GpaRow> {
           widget.store.gpa.remove(c);
           await widget.store.changed();
         }),
-      ]),
-    );
-  }
+      ];
 }

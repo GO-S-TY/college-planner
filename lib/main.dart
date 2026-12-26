@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,7 +19,7 @@ Future<void> main() async {
   final store = Store();
   await store.init();
   C.apply(paletteById(store.theme));
-  currentFont = store.font;
+  currentFont = usableFont(store.font);
   runApp(CollegePlannerApp(store: store));
 }
 
@@ -41,7 +42,7 @@ class _CollegePlannerAppState extends State<CollegePlannerApp> {
     _theme = store.theme;
     _font = store.font;
     C.apply(paletteById(_theme));
-    currentFont = _font;
+    currentFont = usableFont(_font);
     setState(() {});
   }
 
@@ -108,8 +109,28 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => ShellState();
 }
 
-class ShellState extends State<Shell> {
+class ShellState extends State<Shell> with WidgetsBindingObserver {
   Store get store => widget.store;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The browser's back button goes back one page inside the planner.
+  @override
+  Future<bool> didPopRoute() async {
+    if (!canBack) return false;
+    back();
+    return true;
+  }
 
   // page history, like a browser
   final List<Nav> _hist = [const Nav('dashboard')];
@@ -122,6 +143,7 @@ class ShellState extends State<Shell> {
   DateTime calMonth = DateTime(DateTime.now().year, DateTime.now().month);
   String calSel = '';
   bool wide = true;
+  bool phone = false;
 
   void navigate(Nav n) {
     if (n.same(nav)) return;
@@ -202,12 +224,13 @@ class ShellState extends State<Shell> {
     toast(context, 'Course deleted');
   }
 
-  Widget _courseSwitcher() => PopupMenuButton<String>(
+  Widget _courseSwitcher({VoidCallback? before}) => PopupMenuButton<String>(
         tooltip: 'Switch course',
         color: C.soft2,
         offset: const Offset(0, 62),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         onSelected: (v) {
+          before?.call();
           if (v == '__new') {
             newCourse();
           } else if (v == '__manage') {
@@ -253,12 +276,11 @@ class ShellState extends State<Shell> {
 
   /* ---------- Settings actions ---------- */
   Future<void> downloadBackup() async {
-    final p = await store.exportBackup();
-    if (p != null && mounted) toast(context, 'Backup saved');
+    if (await store.exportBackup() && mounted) toast(context, 'Backup saved');
   }
 
   Future<void> restoreBackup() async {
-    final f = await Store.pickFiles(title: 'Choose a backup file', filter: 'Backup file (*.json)|*.json', multi: false);
+    final f = await store.backend.pickFiles(backup: true);
     if (f.isEmpty || !mounted) return;
     if (!await confirmDialog(context, 'Replace everything with this backup?', ok: 'Restore')) return;
     final err = await store.importBackup(f.first);
@@ -298,7 +320,8 @@ class ShellState extends State<Shell> {
     return Listener(
       // mouse side buttons: back / forward, like in a browser
       onPointerDown: (e) {
-        if (e.kind != PointerDeviceKind.mouse) return;
+        // on the website the browser reports these as back/forward itself (see didPopRoute)
+        if (kIsWeb || e.kind != PointerDeviceKind.mouse) return;
         if (e.buttons & kBackMouseButton != 0) back();
         if (e.buttons & kForwardMouseButton != 0) forward();
       },
@@ -316,6 +339,7 @@ class ShellState extends State<Shell> {
               listenable: store,
               builder: (context, _) => LayoutBuilder(builder: (context, box) {
                 final desktop = box.maxWidth >= 820;
+                phone = box.maxWidth < 600;
                 wide = (desktop ? box.maxWidth - 250 : box.maxWidth) >= 760;
                 final main = _main(desktop);
                 return desktop
@@ -363,8 +387,7 @@ class ShellState extends State<Shell> {
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     final addLabel = {'task': 'New task', 'exam': 'New exam', 'lesson': 'New lesson', 'course': 'New subject', 'class': 'New class'}[m.$3];
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Tooltip(
+    final backBtn = Tooltip(
         message: 'Back (your mouse back button works too)',
         waitDuration: const Duration(milliseconds: 600),
         child: Opacity(
@@ -387,27 +410,44 @@ class ShellState extends State<Shell> {
             ),
           ),
         ),
-      ),
-      const SizedBox(width: 16),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      );
+    final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Flexible(child: Text(isHome ? greet : m.$1, style: ts(wide ? 30 : 24, w: w8, ls: -.3))),
             if (isHome) ...[const SizedBox(width: 10), SketchIcon(h < 18 ? 'sun' : 'moon', size: 28, color: C.orange)],
           ]),
           const SizedBox(height: 6),
           Text(isHome ? '${days[now.weekday - 1]}, ${months[now.month - 1]} ${now.day}  ·  ${store.term.name}' : m.$2, style: ts(15, c: C.muted)),
-        ]),
-      ),
+        ]);
+    if (phone) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (canBack || addLabel != null) ...[
+          Row(children: [
+            if (canBack) backBtn,
+            const Spacer(),
+            if (addLabel != null) GradButton(addLabel, icon: 'plus', onTap: add),
+          ]),
+          const SizedBox(height: 18),
+        ],
+        title,
+      ]);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      backBtn,
+      const SizedBox(width: 16),
+      Expanded(child: title),
       const SizedBox(width: 12),
       if (addLabel != null) GradButton(addLabel, icon: 'plus', onTap: add),
     ]);
   }
 
-  Widget _navItem(String view, String icon, String label, {bool compact = false}) {
+  Widget _navItem(String view, String icon, String label, {bool compact = false, VoidCallback? before}) {
     final on = nav.view == view || (nav.view == 'day' && view == 'calendar');
     return Hoverable(
-      onTap: () => go(view),
+      onTap: () {
+        before?.call();
+        go(view);
+      },
       builder: (h) => AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: compact ? const EdgeInsets.symmetric(vertical: 7, horizontal: 4) : const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
@@ -464,12 +504,47 @@ class ShellState extends State<Shell> {
         ]),
       );
 
-  Widget _bottomNav() => Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.line))),
-        child: Row(children: [
-          for (final (v, i, l) in _views) Expanded(child: _navItem(v, i, l, compact: true)),
-          Expanded(child: _navItem('settings', 'gear', 'Settings', compact: true)),
-        ]),
+  /// Phones show the main pages; the rest and the course switcher are under "More".
+  static const _phoneViews = ['dashboard', 'schedule', 'tasks', 'exams', 'grades'];
+
+  Widget _bottomNav() {
+    final more = !_phoneViews.contains(nav.view);
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.line))),
+      child: Row(children: [
+        for (final (v, i, l) in _views)
+          if (_phoneViews.contains(v)) Expanded(child: _navItem(v, i, l, compact: true)),
+        Expanded(
+          child: Hoverable(
+            onTap: _openMore,
+            builder: (_) => Container(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+              decoration: BoxDecoration(color: more ? C.redL : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.more_horiz, size: 20, color: more ? C.redD : C.muted),
+                const SizedBox(height: 3),
+                Text('More', style: ts(10.5, w: w7, c: more ? C.redD : C.muted)),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  void _openMore() => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: C.surface,
+        isScrollControlled: true,
+        builder: (sheet) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _courseSwitcher(before: () => Navigator.pop(sheet)),
+            const SizedBox(height: 12),
+            for (final (v, i, l) in [..._views, ('settings', 'gear', 'Settings')])
+              if (!_phoneViews.contains(v)) _navItem(v, i, l, before: () => Navigator.pop(sheet)),
+          ]),
+        ),
       );
 }

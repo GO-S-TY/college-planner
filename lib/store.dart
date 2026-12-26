@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'backend.dart';
 import 'dates.dart';
 import 'models.dart';
 
@@ -33,8 +33,7 @@ String examTypeLabel(String type) => switch (type) {
 final _rnd = Random();
 String uid() => List.generate(10, (_) => 'abcdefghijklmnopqrstuvwxyz0123456789'[_rnd.nextInt(36)]).join();
 
-/// Holds all app data, saves it to %APPDATA%\College Planner\data.json,
-/// and keeps lesson files in %APPDATA%\College Planner\files.
+/// Holds all app data. [backend] decides where it is saved.
 class Store extends ChangeNotifier {
   /* ---------- courses (terms) ----------
      Each course has its own subjects, schedule, tasks, exams, lessons and
@@ -42,7 +41,8 @@ class Store extends ChangeNotifier {
   List<Term> terms = [];
   String active = '';
   String theme = '';
-  String font = 'Pixelify Sans';
+  // the pixel digits are easy to misread, so new website visitors get a clear font
+  String font = kIsWeb ? 'Gelasio' : 'Pixelify Sans';
   List<GpaCourse> gpa = [];
 
   Term get term => terms.firstWhere((t) => t.id == active, orElse: () => terms.first);
@@ -58,21 +58,17 @@ class Store extends ChangeNotifier {
     }
   }
 
-  late Directory dir, filesDir;
-  late File dbFile;
+  final Backend backend = createBackend();
 
   Future<void> init() async {
-    final base = Platform.environment['APPDATA'] ?? Directory.systemTemp.path;
-    dir = Directory('$base${Platform.pathSeparator}College Planner');
-    filesDir = Directory('${dir.path}${Platform.pathSeparator}files');
-    await filesDir.create(recursive: true);
-    dbFile = File('${dir.path}${Platform.pathSeparator}data.json');
-    if (await dbFile.exists()) {
+    await backend.init();
+    backend.onExternalChange = _reload;
+    final saved = await backend.readData();
+    if (saved != null) {
       try {
-        _loadRoot(jsonDecode(await dbFile.readAsString()) as Map);
+        _loadRoot(jsonDecode(saved) as Map);
       } catch (_) {
-        // keep the unreadable file aside instead of losing it
-        await dbFile.copy('${dbFile.path}.broken-${DateTime.now().millisecondsSinceEpoch}');
+        await backend.setAsideData();
         terms = [];
         await seed();
       }
@@ -81,6 +77,16 @@ class Store extends ChangeNotifier {
     }
     _fixAll();
     await save();
+  }
+
+  /// Another tab saved something: show it here too, without saving again.
+  Future<void> _reload() async {
+    final saved = await backend.readData();
+    if (saved == null) return;
+    try {
+      _loadRoot(jsonDecode(saved) as Map);
+      notifyListeners();
+    } catch (_) {}
   }
 
   /// Reads the saved file. Older files held a single data set; that becomes "Course 1".
@@ -170,8 +176,7 @@ class Store extends ChangeNotifier {
     if (t == null) return;
     for (final l in t.data.lessons) {
       for (final f in l.files) {
-        final file = storedFile(f);
-        if (await file.exists()) await file.delete();
+        await _deleteStored(f);
       }
     }
     terms.remove(t);
@@ -179,11 +184,7 @@ class Store extends ChangeNotifier {
     await changed();
   }
 
-  Future<void> save() async {
-    final tmp = File('${dbFile.path}.tmp');
-    await tmp.writeAsString(const JsonEncoder.withIndent(' ').convert(_rootJson()), flush: true);
-    await tmp.rename(dbFile.path);
-  }
+  Future<void> save() => backend.writeData(const JsonEncoder.withIndent(' ').convert(_rootJson()));
 
   /// Call after changing [data].
   Future<void> changed() async {
@@ -261,12 +262,11 @@ class Store extends ChangeNotifier {
 
   /* ---------- lesson files ---------- */
   String _safe(String name) => name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-  File storedFile(FileRef f) => File('${filesDir.path}${Platform.pathSeparator}${f.id}_${_safe(f.name)}');
+  String _keyOf(FileRef f) => '${f.id}_${_safe(f.name)}';
 
   Future<void> _deleteStored(FileRef f) async {
     try {
-      final file = storedFile(f);
-      if (await file.exists()) await file.delete();
+      await backend.deleteFile(_keyOf(f));
     } catch (_) {}
   }
 
@@ -279,14 +279,16 @@ class Store extends ChangeNotifier {
     return '';
   }
 
-  Future<int> addFiles(Lesson lesson, List<String> paths) async {
+  /// Returns how many files were stored.
+  Future<int> addFiles(Lesson lesson, List<PickedFile> picked) async {
     var n = 0;
-    for (final p in paths) {
-      final src = File(p);
-      if (!await src.exists()) continue;
-      final name = p.split(RegExp(r'[\\/]')).last;
-      final ref = FileRef(id: uid(), name: name, type: guessType(name), size: await src.length());
-      await src.copy(storedFile(ref).path);
+    for (final p in picked) {
+      final ref = FileRef(id: uid(), name: p.name, type: guessType(p.name), size: p.size);
+      try {
+        await backend.writeFile(_keyOf(ref), await p.read());
+      } catch (_) {
+        continue; // unreadable file, or no space left
+      }
       lesson.files.add(ref);
       n++;
     }
@@ -300,92 +302,30 @@ class Store extends ChangeNotifier {
     await changed();
   }
 
-  /// Opens a file with its default Windows program.
-  Future<bool> openFile(FileRef f) async {
-    final file = storedFile(f);
-    if (!await file.exists()) return false;
-    await Process.run('explorer.exe', [file.path]);
-    return true;
-  }
+  // the type comes from the name, not from the saved data, so a backup can't fake it
+  Future<bool> openFile(FileRef f) => backend.openFile(_keyOf(f), f.name, guessType(f.name));
+  Future<bool> downloadFile(FileRef f) => backend.downloadFile(_keyOf(f), f.name, guessType(f.name));
 
-  /// Copies a file to Downloads and shows it in File Explorer.
-  Future<String?> downloadFile(FileRef f) async {
-    final file = storedFile(f);
-    if (!await file.exists()) return null;
-    final dl = Directory('${Platform.environment['USERPROFILE'] ?? dir.path}${Platform.pathSeparator}Downloads');
-    await dl.create(recursive: true);
-    var target = File('${dl.path}${Platform.pathSeparator}${_safe(f.name)}');
-    var i = 1;
-    while (await target.exists()) {
-      final dot = f.name.lastIndexOf('.');
-      final base = dot > 0 ? f.name.substring(0, dot) : f.name;
-      final ext = dot > 0 ? f.name.substring(dot) : '';
-      target = File('${dl.path}${Platform.pathSeparator}${_safe('$base ($i)$ext')}');
-      i++;
-    }
-    await file.copy(target.path);
-    await Process.run('explorer.exe', ['/select,', target.path]);
-    return target.path;
-  }
-
-  /* ---------- Windows file dialogs (no plugins needed) ---------- */
-  static Future<String> _ps(String script) async {
-    final full = '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; '
-        r'$owner = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false}; '
-        '$script';
-    final bytes = <int>[];
-    for (final c in full.codeUnits) {
-      bytes
-        ..add(c & 0xff)
-        ..add(c >> 8);
-    }
-    final r = await Process.run(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-STA', '-WindowStyle', 'Hidden', '-EncodedCommand', base64Encode(bytes)],
-      stdoutEncoding: utf8,
-    );
-    return (r.stdout as String).trim();
-  }
-
-  static Future<List<String>> pickFiles({String title = 'Attach files', String filter = 'All files (*.*)|*.*', bool multi = true}) async {
-    final out = await _ps(r'$d = New-Object System.Windows.Forms.OpenFileDialog; '
-        '\$d.Title = "${title.replaceAll('"', '')}"; \$d.Filter = "$filter"; \$d.Multiselect = \$${multi ? 'true' : 'false'}; '
-        r'if ($d.ShowDialog($owner) -eq "OK") { $d.FileNames -join "|" }');
-    return out.isEmpty ? [] : out.split('|').where((s) => s.isNotEmpty).toList();
-  }
-
-  static Future<String?> pickSavePath(String suggested) async {
-    final out = await _ps(r'$d = New-Object System.Windows.Forms.SaveFileDialog; '
-        '\$d.FileName = "$suggested"; \$d.Filter = "Backup file (*.json)|*.json"; '
-        r'if ($d.ShowDialog($owner) -eq "OK") { $d.FileName }');
-    return out.isEmpty ? null : out;
-  }
-
-  /* ---------- backup (same format as the web version) ---------- */
-  Future<String?> exportBackup() async {
-    final path = await pickSavePath('college-planner-backup-${todayStr()}.json');
-    if (path == null) return null;
+  /* ---------- backup (works in both the Windows app and the website) ---------- */
+  Future<bool> exportBackup() async {
     final files = <String, dynamic>{};
     for (final l in [for (final t in terms) ...t.data.lessons]) {
       for (final f in l.files) {
-        final file = storedFile(f);
-        if (!await file.exists()) continue;
-        final b64 = base64Encode(await file.readAsBytes());
-        files[f.id] = {...f.toJson(), 'data': 'data:${f.type.isEmpty ? 'application/octet-stream' : f.type};base64,$b64'};
+        final bytes = await backend.readFile(_keyOf(f));
+        if (bytes == null) continue;
+        files[f.id] = {...f.toJson(), 'data': 'data:${f.type.isEmpty ? 'application/octet-stream' : f.type};base64,${base64Encode(bytes)}'};
       }
     }
-    await File(path).writeAsString(jsonEncode({'version': 2, 'state': _rootJson(), 'files': files}));
-    return path;
+    return backend.saveBackup('college-planner-backup-${todayStr()}.json', jsonEncode({'version': 2, 'state': _rootJson(), 'files': files}));
   }
 
   /// Returns null on success, or an error message.
-  Future<String?> importBackup(String path) async {
+  Future<String?> importBackup(PickedFile file) async {
     try {
-      final m = jsonDecode(await File(path).readAsString()) as Map;
+      final m = jsonDecode(utf8.decode(await file.read())) as Map;
       // old backups hold one data set, new ones hold every course
       _loadRoot(m['state'] as Map, keepTheme: true);
-      if (await filesDir.exists()) await filesDir.delete(recursive: true);
-      await filesDir.create(recursive: true);
+      await backend.clearFiles();
       final files = (m['files'] is Map) ? m['files'] as Map : const {};
       final refs = {for (final t in terms) for (final l in t.data.lessons) for (final f in l.files) f.id: f};
       for (final e in files.entries) {
@@ -393,7 +333,7 @@ class Store extends ChangeNotifier {
         final dataUrl = (e.value is Map) ? (e.value as Map)['data']?.toString() ?? '' : '';
         final comma = dataUrl.indexOf(',');
         if (ref == null || comma < 0) continue;
-        await storedFile(ref).writeAsBytes(base64Decode(dataUrl.substring(comma + 1)));
+        await backend.writeFile(_keyOf(ref), base64Decode(dataUrl.substring(comma + 1)));
       }
       _fixAll();
       await changed();
@@ -408,8 +348,7 @@ class Store extends ChangeNotifier {
     terms = [newTerm('Course 1')];
     active = terms.first.id;
     gpa = [];
-    if (await filesDir.exists()) await filesDir.delete(recursive: true);
-    await filesDir.create(recursive: true);
+    await backend.clearFiles();
     await changed();
   }
 
@@ -451,8 +390,13 @@ class Store extends ChangeNotifier {
       l(eng, 'Wordsworth & Nature', -7, '"Poetry is the spontaneous overflow of powerful feelings."'),
     ];
     Future<void> demoFile(Lesson les, String name, String text) async {
-      final ref = FileRef(id: uid(), name: name, type: 'text/plain', size: utf8.encode(text).length);
-      await storedFile(ref).writeAsString(text);
+      final bytes = utf8.encode(text);
+      final ref = FileRef(id: uid(), name: name, type: 'text/plain', size: bytes.length);
+      try {
+        await backend.writeFile(_keyOf(ref), bytes);
+      } catch (_) {
+        return;
+      }
       les.files.add(ref);
     }
 

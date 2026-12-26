@@ -1,6 +1,8 @@
 # College Planner
 
-A Windows desktop app for keeping a college year in one place: classes, exams, homework, grades and lesson files. Built with Flutter and Dart, with no plugins and no account. Everything is stored on your own computer.
+**Use it now: https://go-s-ty.github.io/college-planner/**
+
+A study planner that keeps a college year in one place: classes, exams, homework, grades and lesson files. It runs as a website on any computer or phone, and as a Windows desktop app. Built with Flutter and Dart. There is no account, and your data stays on your own device.
 
 ![Home](docs/home.png)
 
@@ -19,22 +21,27 @@ A Windows desktop app for keeping a college year in one place: classes, exams, h
 
 ## Build it
 
-You need Windows, the [Flutter SDK](https://docs.flutter.dev/get-started/install/windows) and Visual Studio with the "Desktop development with C++" workload.
+For the Windows app you need Windows, the [Flutter SDK](https://docs.flutter.dev/get-started/install/windows) and Visual Studio with the "Desktop development with C++" workload.
 
 ```
 flutter pub get
 flutter run -d windows
+flutter run -d chrome
 flutter build windows --release
 ```
 
-The finished app is in `build\windows\x64\runner\Release`. Keep the whole folder together, because the `.exe` needs the files next to it.
+Publish the website with `powershell -File tool\publish_website.ps1`.
+
+The finished Windows app is in `build\windows\x64\runner\Release`. Keep the whole folder together, because the `.exe` needs the files next to it.
 
 Run the tests with `flutter test`.
 
 ## Your data
 
-The app saves to `%APPDATA%\College Planner`. The first start fills it with sample subjects so you can look around. Use **Settings → Clear everything** to start empty.
+The website saves in your browser, on that device only. Nothing is uploaded, and clearing the browser data deletes it, so download a backup from **Settings** now and then. The Windows app saves to `%APPDATA%\College Planner`. A backup from one opens in the other.
+
+The first start fills it with sample subjects so you can look around. Use **Settings → Clear everything** to start empty.
 
 ## Fonts
 
-Pixelify Sans and Silkscreen are included under the SIL Open Font License. The license texts are in `assets/fonts`.
+Pixelify Sans, Silkscreen, Gelasio and Atkinson Hyperlegible Next are included under the SIL Open Font License. The license texts are in `assets/fonts`.

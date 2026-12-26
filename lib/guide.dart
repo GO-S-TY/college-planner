@@ -235,8 +235,8 @@ Widget _bar(String big, String label, Color color) => Container(
       color: color,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Text(big, style: ts(18, w: w8, c: Colors.white)),
         Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, w: w7, c: const Color(0xDDFFFFFF))),
-      ]),
+      ])),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'backend.dart';
 import 'dates.dart';
 import 'icons.dart';
 import 'models.dart';
@@ -148,7 +149,7 @@ class _ItemFormState extends State<ItemForm> {
   String kind = 'theory';
   int day = 0, period = 0;
   final newSubject = TextEditingController();
-  final picked = <String>[];
+  final picked = <PickedFile>[];
   String? error;
 
   Store get s => widget.store;
@@ -308,7 +309,7 @@ class _ItemFormState extends State<ItemForm> {
             'Attach files (PDF, slides, images, anything)',
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SoftButton(picked.isEmpty ? 'Choose files' : 'Add more files', icon: 'clip', onTap: () async {
-                final f = await Store.pickFiles();
+                final f = await s.backend.pickFiles();
                 if (f.isNotEmpty) setState(() => picked.addAll(f));
               }),
               for (final p in picked)
@@ -317,7 +318,7 @@ class _ItemFormState extends State<ItemForm> {
                   child: Row(children: [
                     SketchIcon('file', size: 16, color: C.orangeD),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(p.split(RegExp(r'[\\/]')).last, overflow: TextOverflow.ellipsis, style: ts(13.5, w: w7))),
+                    Expanded(child: Text(p.name, overflow: TextOverflow.ellipsis, style: ts(13.5, w: w7))),
                     IconBtn('x', size: 14, onTap: () => setState(() => picked.remove(p))),
                   ]),
                 ),

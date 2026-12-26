@@ -150,7 +150,7 @@ Widget settingsPage(ShellState a) {
           for (final f in appFonts)
             Pill(
               f.$2,
-              on: s.font == f.$1,
+              on: usableFont(s.font) == f.$1,
               onTap: () {
                 if (s.font == f.$1) return;
                 s.font = f.$1;
@@ -174,7 +174,7 @@ Widget settingsPage(ShellState a) {
               SoftButton('Clear', small: false, danger: true, onTap: a.clearEverything)),
         ]),
         gap(10),
-        muted('Your data is saved on this computer in: ${s.dir.path}', size: 12.5, w: w7),
+        muted(s.backend.location, size: 12.5, w: w7),
       ]),
     ),
   ]);

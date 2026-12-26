@@ -1,3 +1,6 @@
+import 'dart:math' show min;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'dates.dart';
@@ -151,7 +154,17 @@ ThemeData buildTheme() {
 }
 
 /* ---------- text ---------- */
-const appFonts = [
+const appFonts = kIsWeb ? _webFonts : _windowsFonts;
+
+// a website can't use the fonts installed on the computer, only the bundled ones
+const _webFonts = [
+  ('Pixelify Sans', 'Pixel (Pixelify Sans)'),
+  ('Silkscreen', 'Pixel (Silkscreen)'),
+  ('Atkinson Hyperlegible Next', 'Clean (Atkinson)'),
+  ('Gelasio', 'Classic (Gelasio)'),
+];
+
+const _windowsFonts = [
   ('Pixelify Sans', 'Pixelify Sans (F2)'),
   ('Silkscreen', 'Pixel (Silkscreen)'),
   ('Segoe UI', 'Clean (Segoe UI)'),
@@ -161,6 +174,17 @@ const appFonts = [
 ];
 
 String currentFont = 'Pixelify Sans';
+
+/// The closest font that exists here, e.g. for a backup made in the Windows app.
+String usableFont(String f) {
+  if (appFonts.any((x) => x.$1 == f)) return f;
+  return switch (f) {
+    'Georgia' => 'Gelasio',
+    'Gelasio' => 'Georgia',
+    'Atkinson Hyperlegible Next' => 'Segoe UI',
+    _ => kIsWeb ? 'Atkinson Hyperlegible Next' : 'Pixelify Sans',
+  };
+}
 
 TextStyle ts(double size, {FontWeight w = FontWeight.w600, Color? c, double? h, double? ls}) =>
     TextStyle(fontFamily: currentFont, fontSize: size, fontWeight: w, color: c ?? C.text, height: h, letterSpacing: ls);
@@ -179,7 +203,8 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
-        padding: padding,
+        // phones have no room for wide margins
+        padding: MediaQuery.sizeOf(context).width < 600 ? EdgeInsets.fromLTRB(min(padding.left, 16), min(padding.top, 20), min(padding.right, 16), min(padding.bottom, 20)) : padding,
         decoration: BoxDecoration(
           color: gradient == null ? (color ?? C.surface) : null,
           gradient: gradient,
@@ -236,7 +261,7 @@ class GradButton extends StatelessWidget {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[SketchIcon(icon!, size: 18, color: Colors.white), const SizedBox(width: 8)],
-            Text(label, style: ts(14.5, w: w8, c: Colors.white)),
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: ts(14.5, w: w8, c: Colors.white))),
           ]),
         ),
       );
@@ -376,10 +401,13 @@ class CardTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
-        child: Row(children: [
-          Expanded(child: Text(title, style: ts(17, w: w8))),
-          if (trailing != null) trailing!,
-        ]),
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 6, children: [
+            Text(title, style: ts(17, w: w8)),
+            if (trailing != null) trailing!,
+          ]),
+        ),
       );
 }
 
