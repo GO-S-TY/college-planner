@@ -1,8 +1,12 @@
 # College Planner
 
-**Use it now: https://go-s-ty.github.io/college-planner/**
+## [Download for Windows](https://github.com/GO-S-TY/college-planner/releases/latest/download/College-Planner-Setup.exe)
 
-A study planner that keeps a college year in one place: classes, exams, homework, grades and lesson files. It runs as a website on any computer or phone, and as a Windows desktop app. Built with Flutter and Dart. There is no account, and your data stays on your own device.
+Open the downloaded file and the app installs itself, with a desktop shortcut. It needs 64-bit Windows 10 or 11 and works without internet. Windows may say the publisher is unknown, because the app is not signed: choose **More info**, then **Run anyway**.
+
+You can also use it in a browser: https://go-s-ty.github.io/college-planner/
+
+A study planner that keeps a college year in one place: classes, exams, homework, grades and lesson files. It is a Windows desktop app, and also runs in a browser on any computer or phone. Built with Flutter and Dart. There is no account, and your data stays on your own device.
 
 ![Home](docs/home.png)
 
@@ -33,6 +37,20 @@ flutter build windows --release
 Publish the website with `powershell -File tool\publish_website.ps1`.
 
 The finished Windows app is in `build\windows\x64\runner\Release`. Keep the whole folder together, because the `.exe` needs the files next to it.
+
+### Desktop app with Electron
+
+The `desktop` folder packs the website into a Windows app that works offline. You need the Flutter SDK and [Node.js](https://nodejs.org).
+
+```
+cd desktop
+npm install
+npm run site
+npm start
+npm run build
+```
+
+`npm run site` builds the website into the app, `npm start` opens it, and `npm run build` makes the installer in `desktop/dist`. Its data is kept separately from the website and the Flutter Windows app; move it with a backup.
 
 Run the tests with `flutter test`.
 

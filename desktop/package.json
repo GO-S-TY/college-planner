@@ -1,0 +1,42 @@
+{
+  "name": "college-planner-desktop",
+  "productName": "College Planner Desktop",
+  "version": "1.0.0",
+  "description": "College Planner as a desktop app",
+  "author": "GO-S-TY",
+  "homepage": "https://github.com/GO-S-TY/college-planner",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "site": "cd .. && flutter build web --release --base-href / --no-web-resources-cdn --output desktop/site",
+    "start": "electron .",
+    "build": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "io.github.go-s-ty.college-planner-desktop",
+    "files": [
+      "main.js",
+      "site/**/*",
+      "!site/**/*.symbols",
+      "!site/**/*.map"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "../web/icons/Icon-512.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "College-Planner-Setup.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

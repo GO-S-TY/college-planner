@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Electron desktop app
+/desktop/node_modules/
+/desktop/site/
+/desktop/dist/

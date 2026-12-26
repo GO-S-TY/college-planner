@@ -38,7 +38,9 @@ class _BrowserBackend extends Backend {
   }
 
   @override
-  String get location => 'Your data is saved only in this browser, on this device. Clearing the browser data deletes it, so download a backup now and then.';
+  String get location => web.window.navigator.userAgent.contains('Electron/')
+      ? 'Your data is saved only in this app, on this computer. Download a backup now and then.'
+      : 'Your data is saved only in this browser, on this device. Clearing the browser data deletes it, so download a backup now and then.';
 
   static Future<JSAny?> _wait(web.IDBRequest r) {
     final c = Completer<JSAny?>();
