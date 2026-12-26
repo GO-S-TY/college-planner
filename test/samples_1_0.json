@@ -1,0 +1,269 @@
+{
+ "format": 2,
+ "theme": "",
+ "font": "Gelasio",
+ "active": "ovb8mxip4a",
+ "gpa": [],
+ "terms": [
+  {
+   "id": "ovb8mxip4a",
+   "name": "Course 1",
+   "data": {
+    "courses": [
+     {
+      "id": "3g7whspamd",
+      "name": "Calculus II",
+      "teacher": "Dr. Haddad",
+      "color": "#c48aa0",
+      "code": "MATH 201",
+      "room": "Room 114",
+      "notes": "",
+      "credits": "4",
+      "target": "",
+      "grades": {
+       "exam1": 5,
+       "exam2": 5.5,
+       "hw1": 1,
+       "hw2": 1,
+       "hw3": 1,
+       "hw4": 0.5,
+       "mid": 8
+      }
+     },
+     {
+      "id": "ve7mk7i9ko",
+      "name": "Organic Chemistry",
+      "teacher": "Dr. Rivera",
+      "color": "#e3a3bd",
+      "code": "CHEM 210",
+      "room": "Science Bldg, Lab 3",
+      "notes": "",
+      "credits": "3",
+      "target": "",
+      "grades": {
+       "exam1": 6,
+       "exam2": 4.5,
+       "hw1": 1,
+       "hw2": 1,
+       "mid": 9,
+       "report": 2.5
+      }
+     },
+     {
+      "id": "1l0fuyxsal",
+      "name": "Computer Science",
+      "teacher": "Prof. Kim",
+      "color": "#b98fb8",
+      "code": "CS 150",
+      "room": "Room 204",
+      "notes": "",
+      "credits": "4",
+      "target": "",
+      "grades": {
+       "exam1": 5.5,
+       "hw1": 1,
+       "hw2": 1,
+       "hw3": 1
+      }
+     },
+     {
+      "id": "ycsclxnnlj",
+      "name": "English Literature",
+      "teacher": "Ms. Laurent",
+      "color": "#d9a8b0",
+      "code": "ENG 105",
+      "room": "Room 12",
+      "notes": "",
+      "credits": "3",
+      "target": "",
+      "grades": {}
+     }
+    ],
+    "tasks": [
+     {
+      "id": "72383ah40e",
+      "title": "Finish linked-list assignment",
+      "courseId": "1l0fuyxsal",
+      "due": "2026-12-26",
+      "priority": "high",
+      "done": false
+     },
+     {
+      "id": "mb2kmn82sy",
+      "title": "Solve problem set 7",
+      "courseId": "3g7whspamd",
+      "due": "2026-12-27",
+      "priority": "high",
+      "done": false
+     },
+     {
+      "id": "y5gihao622",
+      "title": "Read chapter 12 - Alkenes",
+      "courseId": "ve7mk7i9ko",
+      "due": "2026-12-28",
+      "priority": "medium",
+      "done": false
+     },
+     {
+      "id": "61joy5i9fq",
+      "title": "Review lecture notes for midterm",
+      "courseId": "3g7whspamd",
+      "due": "2026-12-29",
+      "priority": "medium",
+      "done": false
+     },
+     {
+      "id": "6486bau90x",
+      "title": "Write essay outline: Romantic poets",
+      "courseId": "ycsclxnnlj",
+      "due": "2026-12-31",
+      "priority": "medium",
+      "done": false
+     },
+     {
+      "id": "5vvqqxka95",
+      "title": "Submit quiz corrections",
+      "courseId": "ycsclxnnlj",
+      "due": "2026-12-23",
+      "priority": "low",
+      "done": true
+     }
+    ],
+    "exams": [
+     {
+      "id": "23yqk6yaxt",
+      "courseId": "3g7whspamd",
+      "title": "Midterm Exam",
+      "date": "2026-12-30",
+      "time": "10:00",
+      "room": "Hall B12",
+      "notes": "Chapters 5-8: integration techniques & series",
+      "color": "",
+      "type": "quiz",
+      "done": false
+     },
+     {
+      "id": "4luihe0d8e",
+      "courseId": "ve7mk7i9ko",
+      "title": "Lab Practical",
+      "date": "2027-01-06",
+      "time": "13:30",
+      "room": "Lab 3",
+      "notes": "Bring goggles + lab coat",
+      "color": "",
+      "type": "quiz",
+      "done": false
+     },
+     {
+      "id": "yr7bbvs8op",
+      "courseId": "1l0fuyxsal",
+      "title": "Final Exam",
+      "date": "2027-01-14",
+      "time": "09:00",
+      "room": "Room 204",
+      "notes": "Algorithms, data structures, Big-O",
+      "color": "",
+      "type": "quiz",
+      "done": false
+     },
+     {
+      "id": "zztney9zhe",
+      "courseId": "ycsclxnnlj",
+      "title": "Poetry Quiz",
+      "date": "2026-12-20",
+      "time": "11:00",
+      "room": "Room 12",
+      "notes": "",
+      "color": "",
+      "type": "quiz",
+      "done": false
+     }
+    ],
+    "lessons": [
+     {
+      "id": "l1l9md1ew0",
+      "courseId": "3g7whspamd",
+      "title": "Lecture 1 - Integration by Parts",
+      "date": "2026-12-12",
+      "notes": "∫u dv = uv − ∫v du\nPick u with LIATE: Log, Inverse trig, Algebraic, Trig, Exponential.",
+      "files": [
+       {
+        "id": "zbplivdsl4",
+        "name": "Lecture1-summary.txt",
+        "type": "text/plain",
+        "size": 100
+       }
+      ]
+     },
+     {
+      "id": "4de2ocknlh",
+      "courseId": "3g7whspamd",
+      "title": "Lecture 2 - Trigonometric Integrals",
+      "date": "2026-12-16",
+      "notes": "Odd power of sin → save one sin, convert the rest with sin² = 1 − cos².",
+      "files": []
+     },
+     {
+      "id": "65hbuiuswq",
+      "courseId": "ve7mk7i9ko",
+      "title": "Intro to Alkanes & Naming",
+      "date": "2026-12-17",
+      "notes": "Find the longest carbon chain, number from the end nearest a substituent.",
+      "files": []
+     },
+     {
+      "id": "ehrhk5c7hp",
+      "courseId": "1l0fuyxsal",
+      "title": "Linked Lists",
+      "date": "2026-12-21",
+      "notes": "Insert at head: O(1)\nSearch: O(n)\nRemember to update the tail pointer!",
+      "files": [
+       {
+        "id": "cvsv0sp15q",
+        "name": "linked_list.py",
+        "type": "text/plain",
+        "size": 89
+       }
+      ]
+     },
+     {
+      "id": "sly9pkcjlk",
+      "courseId": "ycsclxnnlj",
+      "title": "Wordsworth & Nature",
+      "date": "2026-12-19",
+      "notes": "\"Poetry is the spontaneous overflow of powerful feelings.\"",
+      "files": []
+     }
+    ],
+    "sessions": [
+     {
+      "id": "4749m0b7uv",
+      "title": "",
+      "start": "08:30",
+      "courseId": "3g7whspamd",
+      "duration": 120
+     },
+     {
+      "id": "bw75djl98c",
+      "title": "",
+      "start": "10:30",
+      "courseId": "ve7mk7i9ko",
+      "duration": 120
+     },
+     {
+      "id": "ccgwutrp4g",
+      "title": "",
+      "start": "12:30",
+      "courseId": "1l0fuyxsal",
+      "duration": 120
+     }
+    ],
+    "timetable": [],
+    "gpa": [],
+    "sessionLen": 120,
+    "ttSeeded": false,
+    "theme": ""
+   }
+  }
+ ]
+}

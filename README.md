@@ -15,7 +15,7 @@ A study planner that keeps a college year in one place: classes, exams, homework
 - **Home**: today's three class sessions with live countdowns, the next exam, and what is due.
 - **Schedule**: a weekly timetable, Sunday to Thursday.
 - **To-Do and Exams**: tasks with due dates, and quizzes, midterms and finals that are colored by type and can be checked off.
-- **Grades**: enter your coursework marks out of 50 and pick your final grade. The app calculates the lowest final exam mark that gives you that grade.
+- **Grades**: decide which quizzes, homework, midterms and labs count and how many marks each is worth, for all subjects or one by one. Enter your marks and pick your final grade, and the app calculates the lowest final exam mark that gives you that grade.
 - **Average**: the cumulative average for each stage on the Bologna scale, weighted by units.
 - **Lessons**: notes with attached files.
 - **Calendar**: open any day to see its classes, exams and tasks.
@@ -58,7 +58,7 @@ Run the tests with `flutter test`.
 
 The website saves in your browser, on that device only. Nothing is uploaded, and clearing the browser data deletes it, so download a backup from **Settings** now and then. The Windows app saves to `%APPDATA%\College Planner`. A backup from one opens in the other.
 
-The first start fills it with sample subjects so you can look around. Use **Settings → Clear everything** to start empty.
+It starts empty: add your subjects, then set up their marks on the Grades page.
 
 ## Fonts
 

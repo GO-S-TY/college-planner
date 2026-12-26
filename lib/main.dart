@@ -92,7 +92,7 @@ const _meta = <String, (String, String, String)>{
   'schedule': ('Weekly Schedule', 'Your classes from Sunday to Thursday', 'class'),
   'tasks': ('To-Do List', 'Homework, readings and everything in between', 'task'),
   'exams': ('Exams', 'Every exam date in one place', 'exam'),
-  'grades': ('Grades', 'Your first 50 marks, and the lowest final mark for your grade', 'course'),
+  'grades': ('Grades', 'Your marks so far, and the lowest final mark for your grade', 'course'),
   'lessons': ('Lessons & Files', 'Your notes and lecture files, by subject', 'lesson'),
   'calendar': ('Calendar', 'Exams and deadlines by month', 'exam'),
   'day': ('', '', 'task'), // one calendar day; title comes from the date

@@ -41,7 +41,7 @@ class Field extends StatelessWidget {
 
 Widget two(Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)]);
 
-TextField input(TextEditingController c, String hint, {int lines = 1, bool number = false, bool autofocus = false, ValueChanged<String>? onSubmit}) =>
+TextField input(TextEditingController c, String hint, {int lines = 1, bool number = false, bool autofocus = false, ValueChanged<String>? onSubmit, ValueChanged<String>? onChanged}) =>
     TextField(
       controller: c,
       autofocus: autofocus,
@@ -52,6 +52,7 @@ TextField input(TextEditingController c, String hint, {int lines = 1, bool numbe
       cursorColor: C.orange,
       decoration: deco(hint),
       onSubmitted: onSubmit,
+      onChanged: onChanged,
     );
 
 class _PickerBox extends StatelessWidget {
@@ -385,7 +386,7 @@ class _ItemFormState extends State<ItemForm> {
     }
     var cid = courseId;
     if (cid == newSubjectValue) {
-      final nc = Course(id: uid(), name: newSubject.text.trim().isEmpty ? 'New subject' : newSubject.text.trim(), color: s.nextColor());
+      final nc = Course(id: uid(), name: newSubject.text.trim().isEmpty ? 'New subject' : newSubject.text.trim(), color: s.nextColor(), scheme: s.scheme);
       s.data.courses.add(nc);
       cid = nc.id;
     }
@@ -419,7 +420,7 @@ class _ItemFormState extends State<ItemForm> {
           ..notes = c('notes').text;
         if (picked.isNotEmpty) await s.addFiles(x, picked);
       case 'course':
-        final x = s.course(widget.id ?? '') ?? (Course(id: uid(), name: '')..also((n) => d.courses.add(n)));
+        final x = s.course(widget.id ?? '') ?? (Course(id: uid(), name: '', scheme: s.scheme)..also((n) => d.courses.add(n)));
         x
           ..name = v('name')
           ..code = v('code')

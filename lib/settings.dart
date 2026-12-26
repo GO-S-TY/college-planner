@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'icons.dart';
 import 'models.dart';
 import 'main.dart';
+import 'marks.dart';
 import 'pages.dart';
 import 'ui.dart';
 
@@ -135,6 +136,15 @@ Widget settingsPage(ShellState a) {
 
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     coursesPanel(a),
+    gap(),
+    Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        CardTitle('Marks system'),
+        dataRow('grade', 'What new subjects start with', describeScheme(s.scheme),
+            SoftButton(s.scheme.items.isEmpty ? 'Set up' : 'Change', small: false, onTap: () => openMarks(a.context, s))),
+        muted('To change only one subject, open it on the Grades page.', size: 12.5, w: w7),
+      ]),
+    ),
     gap(),
     Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

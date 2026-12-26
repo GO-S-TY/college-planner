@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:college_planner/main.dart';
+import 'package:college_planner/marks.dart';
 import 'package:college_planner/models.dart';
 import 'package:college_planner/store.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +29,7 @@ void main() {
       final day = DateTime.now().add(const Duration(days: 2)).toIso8601String().substring(0, 10);
       final s = _MemoryStore()..theme = 'p1';
       s.data = AppData(sessionLen: 120)
-        ..courses = [Course(id: 'a', name: 'Introduction to Network Programming', teacher: 'Dr. Smith', target: 'A', grades: {'exam1': 6})]
+        ..courses = [Course(id: 'a', name: 'Introduction to Network Programming', teacher: 'Dr. Smith', target: 'A', grades: {'exam1': 6}), Course(id: 'b', name: 'Not set up yet', scheme: emptyScheme)]
         ..tasks = [Task(id: 't', title: 'Finish the second homework about sockets', courseId: 'a', due: day, priority: 'high')]
         ..exams = [Exam(id: 'e', courseId: 'a', title: 'Final Exam', date: day, time: '10:00', room: 'Hall B12')]
         ..lessons = [Lesson(id: 'l', courseId: 'a', title: 'Sockets', date: day, notes: 'Notes')]
@@ -53,6 +54,15 @@ void main() {
       page = 'one subject';
       shell.openGrade('a');
       await t.pump(const Duration(milliseconds: 500));
+      page = 'subject without marks';
+      shell.openGrade('b');
+      await t.pump(const Duration(milliseconds: 500));
+      page = 'marks system';
+      openMarks(shell.context, s, course: s.data.courses.first);
+      await t.pumpAndSettle();
+      expect(find.byType(MarksForm), findsOneWidget);
+      Navigator.pop(t.element(find.byType(MarksForm)));
+      await t.pumpAndSettle();
       page = 'day';
       shell.openDay(day);
       await t.pump(const Duration(milliseconds: 500));

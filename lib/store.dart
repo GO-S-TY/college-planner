@@ -45,6 +45,9 @@ class Store extends ChangeNotifier {
   String font = kIsWeb ? 'Gelasio' : 'Pixelify Sans';
   List<GpaCourse> gpa = [];
 
+  /// The marks a new subject starts with. The user sets them up.
+  GradeScheme scheme = emptyScheme;
+
   Term get term => terms.firstWhere((t) => t.id == active, orElse: () => terms.first);
 
   /// The open course's data. Everything in the app reads and writes this.
@@ -66,17 +69,36 @@ class Store extends ChangeNotifier {
     final saved = await backend.readData();
     if (saved != null) {
       try {
-        _loadRoot(jsonDecode(saved) as Map);
+        final m = jsonDecode(saved) as Map;
+        _loadRoot(m);
+        if (_untouchedSamples(m)) await _startEmpty();
       } catch (_) {
         await backend.setAsideData();
-        terms = [];
-        await seed();
+        terms = [newTerm('Course 1')];
       }
     } else {
-      await seed();
+      terms = [newTerm('Course 1')];
     }
+    active = term.id;
     _fixAll();
     await save();
+  }
+
+  /// Version 1.0 started with sample subjects. True if they are still exactly as they came.
+  static bool _untouchedSamples(Map m) {
+    final t = m['terms'], g = m['gpa'];
+    if (m.containsKey('marks') || t is! List || t.length != 1 || (g is List && g.isNotEmpty)) return false;
+    Object? plain(Object? v) => switch (v) {
+          Map() => {for (final e in v.entries) if (!const {'id', 'courseId', 'due', 'date'}.contains(e.key)) e.key: plain(e.value)},
+          List() => [for (final x in v) plain(x)],
+          num() => fmtN(v),
+          _ => v,
+        };
+    var h = 7;
+    for (final u in jsonEncode(plain(t.first)).codeUnits) {
+      h = (h * 31 + u) % 1000000007;
+    }
+    return h == 214817474;
   }
 
   /// Another tab saved something: show it here too, without saving again.
@@ -112,6 +134,9 @@ class Store extends ChangeNotifier {
       d.theme = '';
     }
     if (terms.isEmpty) terms = [newTerm('Course 1')];
+    // older files have no marks system: keep the 50 + 50 their subjects already use
+    final used = terms.any((t) => t.data.courses.isNotEmpty);
+    scheme = m['marks'] is Map ? GradeScheme.fromJson(m['marks'] as Map) : (used ? standardScheme : emptyScheme);
     if (!terms.any((t) => t.id == active)) active = terms.first.id;
   }
 
@@ -120,6 +145,7 @@ class Store extends ChangeNotifier {
         'theme': theme,
         'font': font,
         'active': active,
+        'marks': scheme.toJson(),
         'gpa': gpa.map((e) => e.toJson()).toList(),
         'terms': [for (final t in terms) {'id': t.id, 'name': t.name, 'data': t.data.toJson()}],
       };
@@ -344,64 +370,16 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> clearAll() async {
-    // every course and the average are removed; the theme stays
-    terms = [newTerm('Course 1')];
-    active = terms.first.id;
-    gpa = [];
-    await backend.clearFiles();
+    await _startEmpty();
     await changed();
   }
 
-  /* ---------- demo data for the first start ---------- */
-  Future<void> seed() async {
-    final cs = [
-      Course(id: uid(), name: 'Calculus II', teacher: 'Dr. Haddad', color: courseColors[0], code: 'MATH 201', room: 'Room 114', credits: '4'),
-      Course(id: uid(), name: 'Organic Chemistry', teacher: 'Dr. Rivera', color: courseColors[1], code: 'CHEM 210', room: 'Science Bldg, Lab 3', credits: '3'),
-      Course(id: uid(), name: 'Computer Science', teacher: 'Prof. Kim', color: courseColors[4], code: 'CS 150', room: 'Room 204', credits: '4'),
-      Course(id: uid(), name: 'English Literature', teacher: 'Ms. Laurent', color: courseColors[3], code: 'ENG 105', room: 'Room 12', credits: '3'),
-    ];
-    cs[0].grades.addAll({'exam1': 5, 'exam2': 5.5, 'hw1': 1, 'hw2': 1, 'hw3': 1, 'hw4': 0.5, 'mid': 8});
-    cs[1].grades.addAll({'exam1': 6, 'exam2': 4.5, 'hw1': 1, 'hw2': 1, 'mid': 9, 'report': 2.5});
-    cs[2].grades.addAll({'exam1': 5.5, 'hw1': 1, 'hw2': 1, 'hw3': 1});
-    final calc = cs[0].id, chem = cs[1].id, cs1 = cs[2].id, eng = cs[3].id;
-    data = AppData(courses: cs, sessionLen: 120);
-    data.exams = [
-      Exam(id: uid(), courseId: calc, title: 'Midterm Exam', date: addDays(4), time: '10:00', room: 'Hall B12', notes: 'Chapters 5-8: integration techniques & series'),
-      Exam(id: uid(), courseId: chem, title: 'Lab Practical', date: addDays(11), time: '13:30', room: 'Lab 3', notes: 'Bring goggles + lab coat'),
-      Exam(id: uid(), courseId: cs1, title: 'Final Exam', date: addDays(19), time: '09:00', room: 'Room 204', notes: 'Algorithms, data structures, Big-O'),
-      Exam(id: uid(), courseId: eng, title: 'Poetry Quiz', date: addDays(-6), time: '11:00', room: 'Room 12'),
-    ];
-    Task t(String title, String c, int d, String p, [bool done = false]) =>
-        Task(id: uid(), title: title, courseId: c, due: addDays(d), priority: p, done: done);
-    data.tasks = [
-      t('Finish linked-list assignment', cs1, 0, 'high'),
-      t('Solve problem set 7', calc, 1, 'high'),
-      t('Read chapter 12 - Alkenes', chem, 2, 'medium'),
-      t('Review lecture notes for midterm', calc, 3, 'medium'),
-      t('Write essay outline: Romantic poets', eng, 5, 'medium'),
-      t('Submit quiz corrections', eng, -3, 'low', true),
-    ];
-    Lesson l(String c, String title, int d, String notes) => Lesson(id: uid(), courseId: c, title: title, date: addDays(d), notes: notes);
-    data.lessons = [
-      l(calc, 'Lecture 1 - Integration by Parts', -14, '∫u dv = uv − ∫v du\nPick u with LIATE: Log, Inverse trig, Algebraic, Trig, Exponential.'),
-      l(calc, 'Lecture 2 - Trigonometric Integrals', -10, 'Odd power of sin → save one sin, convert the rest with sin² = 1 − cos².'),
-      l(chem, 'Intro to Alkanes & Naming', -9, 'Find the longest carbon chain, number from the end nearest a substituent.'),
-      l(cs1, 'Linked Lists', -5, 'Insert at head: O(1)\nSearch: O(n)\nRemember to update the tail pointer!'),
-      l(eng, 'Wordsworth & Nature', -7, '"Poetry is the spontaneous overflow of powerful feelings."'),
-    ];
-    Future<void> demoFile(Lesson les, String name, String text) async {
-      final bytes = utf8.encode(text);
-      final ref = FileRef(id: uid(), name: name, type: 'text/plain', size: bytes.length);
-      try {
-        await backend.writeFile(_keyOf(ref), bytes);
-      } catch (_) {
-        return;
-      }
-      les.files.add(ref);
-    }
-
-    await demoFile(data.lessons[0], 'Lecture1-summary.txt', 'Integration by Parts - summary\n\n∫u dv = uv − ∫v du\nExample: ∫x·eˣ dx = x·eˣ − eˣ + C\n');
-    await demoFile(data.lessons[3], 'linked_list.py', 'class Node:\n    def __init__(self, val):\n        self.val = val\n        self.next = None\n');
-    data.sessions = defaultSessions();
+  /// Removes every course, the average and the marks system. The theme stays.
+  Future<void> _startEmpty() async {
+    terms = [newTerm('Course 1')];
+    active = terms.first.id;
+    gpa = [];
+    scheme = emptyScheme;
+    await backend.clearFiles();
   }
 }

@@ -26,6 +26,9 @@ class Course {
 
   /// The final grade wanted for this subject: a [GradeBand] code, or '' when not picked.
   String target;
+
+  /// What counts in this subject and for how many marks.
+  GradeScheme scheme;
   Course({
     required this.id,
     required this.name,
@@ -36,6 +39,7 @@ class Course {
     this.notes = '',
     this.credits = '',
     this.target = '',
+    this.scheme = standardScheme,
     Map<String, double>? grades,
   }) : grades = grades ?? {};
   factory Course.fromJson(Map m) {
@@ -56,6 +60,7 @@ class Course {
       notes: _s(m['notes']),
       credits: _s(m['credits']),
       target: bandOf(_s(m['target']))?.code ?? '',
+      scheme: m['scheme'] is Map ? GradeScheme.fromJson(m['scheme'] as Map) : standardScheme,
       grades: g,
     );
   }
@@ -69,6 +74,7 @@ class Course {
         'notes': notes,
         'credits': credits,
         'target': target,
+        'scheme': scheme.toJson(),
         'grades': grades,
       };
 }
@@ -264,17 +270,52 @@ class AppData {
       };
 }
 
-/* ---------- grades (out of 100) ---------- */
+/* ---------- marks ---------- */
+/// Parts of the coursework: id, heading, and the name a new item gets.
+const gradeGroups = [
+  ('exams', 'Quizzes', 'Quiz'),
+  ('hw', 'Homework', 'HW'),
+  ('mid', 'Midterm', 'Midterm'),
+  ('lab', 'Laboratory', 'Lab'),
+  ('other', 'Other', 'Other'),
+];
+
+/// One thing that counts, e.g. "Quiz 1" worth [max] marks. [key] links it to [Course.grades].
 class GradeItem {
   final String key, label, group;
   final double max;
   const GradeItem(this.key, this.label, this.max, this.group);
+  Map<String, dynamic> toJson() => {'key': key, 'label': label, 'group': group, 'max': max};
 }
 
-const gradeItems = <GradeItem>[
-  GradeItem('exam1', 'Exam 1', 6, 'exams'),
-  GradeItem('exam2', 'Exam 2', 6, 'exams'),
-  GradeItem('exam3', 'Exam 3', 6, 'exams'),
+/// How a subject is marked. The user decides the items and what each is worth.
+class GradeScheme {
+  final List<GradeItem> items;
+  final double finalMax;
+  const GradeScheme(this.items, this.finalMax);
+
+  factory GradeScheme.fromJson(Map m) {
+    final items = <GradeItem>[];
+    for (final i in _l(m['items']).whereType<Map>()) {
+      final key = _s(i['key']), max = _d(i['max']) ?? 0;
+      if (key.isEmpty || max <= 0 || items.any((x) => x.key == key)) continue;
+      final group = gradeGroups.any((g) => g.$1 == i['group']) ? _s(i['group']) : 'other';
+      items.add(GradeItem(key, _s(i['label']), max, group));
+    }
+    final f = _d(m['final']) ?? 0;
+    return GradeScheme(items, f < 0 ? 0 : f);
+  }
+  Map<String, dynamic> toJson() => {'final': finalMax, 'items': [for (final i in items) i.toJson()]};
+
+  double get coursework => items.fold(0, (a, i) => a + i.max);
+  double get total => coursework + finalMax;
+}
+
+/// The Bologna 50 + 50. Subjects saved before the marks could be changed use this.
+const standardScheme = GradeScheme([
+  GradeItem('exam1', 'Quiz 1', 6, 'exams'),
+  GradeItem('exam2', 'Quiz 2', 6, 'exams'),
+  GradeItem('exam3', 'Quiz 3', 6, 'exams'),
   GradeItem('hw1', 'HW 1', 1, 'hw'),
   GradeItem('hw2', 'HW 2', 1, 'hw'),
   GradeItem('hw3', 'HW 3', 1, 'hw'),
@@ -283,21 +324,33 @@ const gradeItems = <GradeItem>[
   GradeItem('mid', 'Midterm exam', 10, 'mid'),
   GradeItem('labFinal', 'Lab final exam', 14, 'lab'),
   GradeItem('report', 'Lab report', 3, 'lab'),
-];
+], 50);
 
-class GradeSummary {
-  final double cwEarned, cwMax;
-  const GradeSummary(this.cwEarned, this.cwMax);
-}
+/// Nothing set up yet.
+const emptyScheme = GradeScheme([], 50);
 
-/// Marks from the first 50. The final exam is never entered, only calculated.
-GradeSummary gradeSummary(Course c) {
-  double earned = 0, max = 0;
-  for (final i in gradeItems) {
-    max += i.max;
-    earned += c.grades[i.key] ?? 0;
+/// Marks entered so far. The final exam is never entered, only calculated.
+double earnedMarks(Course c) => c.scheme.items.fold(0, (a, i) => a + (c.grades[i.key] ?? 0));
+
+typedef MarksFit = ({Map<String, double> grades, List<String> lost, List<String> over});
+
+/// The marks of [c] moved to the scheme [to]: the same item, or one with the same name.
+/// [lost] have no place in it, [over] are higher than the item is now worth.
+MarksFit fitMarks(Course c, GradeScheme to) {
+  final grades = <String, double>{}, lost = <String>[], over = <String>[];
+  for (final old in c.scheme.items) {
+    final v = c.grades[old.key];
+    if (v == null) continue;
+    final free = to.items.where((i) => !grades.containsKey(i.key));
+    final now = free.where((i) => i.key == old.key).firstOrNull ?? free.where((i) => i.group == old.group && i.label == old.label).firstOrNull;
+    if (now == null) {
+      lost.add('${old.label} (${fmtN(v)})');
+      continue;
+    }
+    grades[now.key] = v;
+    if (v > now.max) over.add('${now.label} (${fmtN(v)})');
   }
-  return GradeSummary(earned, max);
+  return (grades: grades, lost: lost, over: over);
 }
 
 String fmtN(num n) {
@@ -328,9 +381,15 @@ const gradeScale = <GradeBand>[
 
 GradeBand? bandOf(String code) => gradeScale.where((b) => b.code == code).firstOrNull;
 
-/// Marks needed in the final exam (out of 50) to reach the lowest mark of [band]
-/// with [coursework] marks from the first 50. Above 50 means out of reach.
-double finalNeeded(double coursework, GradeBand band) => (band.min - coursework).clamp(0, 100).toDouble();
+/// Total marks needed for the lowest mark of [band], e.g. 80, or 96 when a subject is out of 120.
+double marksFor(GradeBand band, GradeScheme s) => band.min * s.total / 100;
+
+/// Marks needed in the final exam to reach [band]. More than the final is worth
+/// means out of reach. Rounded up, so the shown mark is always enough.
+double finalNeeded(Course c, GradeBand band) {
+  final n = marksFor(band, c.scheme) - earnedMarks(c);
+  return n <= 0 ? 0 : (n * 100 - 1e-6).ceil() / 100;
+}
 
 /// The grade a mark falls in (marks are rounded to a whole number first).
 GradeBand bandForMark(double mark) {

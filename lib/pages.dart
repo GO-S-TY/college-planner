@@ -9,6 +9,7 @@ import 'guide.dart';
 import 'settings.dart';
 import 'icons.dart';
 import 'main.dart';
+import 'marks.dart';
 import 'models.dart';
 import 'store.dart';
 import 'ui.dart';
@@ -566,7 +567,7 @@ Widget gradesPage(ShellState a) {
       child: Divided([
         for (final x in s.data.courses)
           Builder(builder: (_) {
-            final g = gradeSummary(x);
+            final cw = earnedMarks(x), m = x.scheme, ready = m.items.isNotEmpty;
             return Hoverable(
               onTap: () => a.openGrade(x.id),
               builder: (h) => Container(
@@ -580,25 +581,30 @@ Widget gradesPage(ShellState a) {
                       Text(x.name, style: ts(16, w: w8)),
                       if (x.code.isNotEmpty) muted(x.code, size: 12.5, w: w7),
                       const SizedBox(height: 8),
-                      ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: Progress(g.cwEarned / g.cwMax)),
-                      const SizedBox(height: 7),
+                      if (ready) ...[
+                        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: Progress(cw / m.coursework)),
+                        const SizedBox(height: 7),
+                      ],
                       Builder(builder: (_) {
+                        if (!ready) return muted('Open to set up quizzes, homework and their marks', size: 12, w: w7);
+                        if (m.finalMax == 0) return muted('No final exam', size: 12, w: w7);
                         final t = bandOf(x.target);
                         if (t == null) return muted(a.wide ? 'Pick your final grade' : 'Open to pick your final grade', size: 12, w: w7);
-                        final need = finalNeeded(g.cwEarned, t);
+                        final need = finalNeeded(x, t), over = need > m.finalMax;
                         return Text(
-                          need > 50 ? '${t.name}: out of reach (needs ${fmtN(need)} / 50)' : '${t.name}: lowest final mark is ${fmtN(need)} / 50',
-                          style: ts(12.5, w: w7, c: need > 50 ? C.redD : C.orangeD),
+                          over ? '${t.name}: out of reach (needs ${fmtN(need)} / ${fmtN(m.finalMax)})' : '${t.name}: lowest final mark is ${fmtN(need)} / ${fmtN(m.finalMax)}',
+                          style: ts(12.5, w: w7, c: over ? C.redD : C.orangeD),
                         );
                       }),
                     ]),
                   ),
                   const SizedBox(width: 16),
-                  if (a.wide) ...[SizedBox(width: 230, child: targetPicker(s, x)), const SizedBox(width: 24)],
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: fmtN(g.cwEarned), style: ts(22, w: w8, c: C.redD)),
-                    TextSpan(text: ' / ${fmtN(g.cwMax)}', style: ts(14, w: w8, c: C.muted)),
-                  ])),
+                  if (a.wide && ready && m.finalMax > 0) ...[SizedBox(width: 230, child: targetPicker(s, x)), const SizedBox(width: 24)],
+                  if (ready)
+                    Text.rich(TextSpan(children: [
+                      TextSpan(text: fmtN(cw), style: ts(22, w: w8, c: C.redD)),
+                      TextSpan(text: ' / ${fmtN(m.coursework)}', style: ts(14, w: w8, c: C.muted)),
+                    ])),
                   const SizedBox(width: 10),
                   SketchIcon('chevR', size: 20, color: C.muted),
                 ]),
@@ -620,13 +626,14 @@ Widget gradesPage(ShellState a) {
       ]),
     );
   }
-  final g = gradeSummary(c);
+  final cw = earnedMarks(c), m = c.scheme, ready = m.items.isNotEmpty;
   Widget group(String key, String title) {
-    final its = gradeItems.where((i) => i.group == key).toList();
+    final its = m.items.where((i) => i.group == key).toList();
+    if (its.isEmpty) return const SizedBox();
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (title.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 7), child: Text(title, style: ts(13, w: w8))),
+        Padding(padding: const EdgeInsets.only(bottom: 7), child: Text(title, style: ts(13, w: w8))),
         Wrap(spacing: 8, runSpacing: 8, children: [for (final i in its) GradeBox(key: ValueKey('${c.id}/${i.key}'), store: s, course: c, item: i)]),
       ]),
     );
@@ -664,23 +671,33 @@ Widget gradesPage(ShellState a) {
                   if (info.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: muted(info, size: 13, w: w7)),
                 ]),
               ),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text.rich(TextSpan(children: [
-                  TextSpan(text: fmtN(g.cwEarned), style: ts(30, w: w8, c: C.redD)),
-                  TextSpan(text: ' / ${fmtN(g.cwMax)}', style: ts(15, w: w8, c: C.muted)),
-                ])),
-                muted('before the final', size: 12, w: w7),
-              ]),
+              if (ready)
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: fmtN(cw), style: ts(30, w: w8, c: C.redD)),
+                    TextSpan(text: ' / ${fmtN(m.coursework)}', style: ts(15, w: w8, c: C.muted)),
+                  ])),
+                  if (m.finalMax > 0) muted('before the final', size: 12, w: w7),
+                ]),
             ]),
-            gap(16),
-            Progress(g.cwEarned / g.cwMax),
-            partHeader('FIRST PART · COURSEWORK', '${fmtN(g.cwEarned)} / ${fmtN(g.cwMax)}'),
-            group('exams', 'Exams'),
-            group('hw', 'Homework'),
-            group('mid', 'Midterm'),
-            group('lab', 'Laboratory'),
-            partHeader('SECOND PART · FINAL EXAM', 'out of 50'),
-            FinalTarget(store: s, course: c),
+            if (!ready) ...[
+              const EmptyState('grade', 'Decide what counts in this subject: how many quizzes and homework there are, and how many marks each one is worth.'),
+              Center(child: GradButton('Set up marks', icon: 'plus', onTap: () => openMarks(a.context, s, course: c))),
+              gap(16),
+            ] else ...[
+              gap(16),
+              Progress(cw / m.coursework),
+              partHeader('FIRST PART · COURSEWORK', '${fmtN(cw)} / ${fmtN(m.coursework)}'),
+              for (final (id, heading, _) in gradeGroups) group(id, heading),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SoftButton('Change marks system', icon: 'gear', onTap: () => openMarks(a.context, s, course: c)),
+              ),
+              if (m.finalMax > 0) ...[
+                partHeader('SECOND PART · FINAL EXAM', 'out of ${fmtN(m.finalMax)}'),
+                FinalTarget(store: s, course: c),
+              ],
+            ],
           ]),
         ),
       ]),
@@ -707,10 +724,11 @@ class FinalTarget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cw = gradeSummary(course).cwEarned;
+    final cw = fmtN(earnedMarks(course)), max = fmtN(course.scheme.finalMax);
     final band = bandOf(course.target);
-    final need = band == null ? 0.0 : finalNeeded(cw, band);
-    final over = need > 50;
+    final need = band == null ? 0.0 : finalNeeded(course, band);
+    final goal = band == null ? '' : fmtN(marksFor(band, course.scheme));
+    final over = need > course.scheme.finalMax;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
@@ -727,14 +745,14 @@ class FinalTarget extends StatelessWidget {
           Text('LOWEST FINAL EXAM MARK', style: ts(11.5, w: w8, c: C.muted, ls: .5)),
           Text.rich(TextSpan(children: [
             TextSpan(text: fmtN(need), style: ts(30, w: w8, c: over ? C.redD : C.orangeD)),
-            TextSpan(text: ' / 50', style: ts(15, w: w8, c: C.muted)),
+            TextSpan(text: ' / $max', style: ts(15, w: w8, c: C.muted)),
           ])),
           Text(
             over
-                ? 'Out of reach: ${band.min} - ${fmtN(cw)} is more than the 50 marks in the final.'
+                ? 'Out of reach: $goal - $cw is more than the $max marks in the final.'
                 : need == 0
-                    ? 'Already reached with your first ${fmtN(cw)} marks.'
-                    : '${band.min} - ${fmtN(cw)} = ${fmtN(need)}',
+                    ? 'Already reached with your first $cw marks.'
+                    : '$goal - $cw = ${fmtN(need)}',
             style: ts(12.5, w: w7, c: over ? C.redD : C.muted),
           ),
         ],
@@ -790,7 +808,7 @@ class _GradeBoxState extends State<GradeBox> {
       g.remove(widget.item.key);
     } else {
       final v = double.tryParse(t);
-      if (v == null) return;
+      if (v == null || v.isNaN) return;
       g[widget.item.key] = v.clamp(0, widget.item.max).toDouble();
     }
     widget.store.changed();
