@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:web/web.dart' as web;
 
 import 'backend.dart';
@@ -11,11 +11,48 @@ Backend createBackend() => _BrowserBackend();
 
 const _key = 'college-planner';
 
+/// Provided by desktop/preload.js; missing on the website.
+@JS('plannerUpdates')
+external _UpdateBridge? get _updateBridge;
+
+extension type _UpdateBridge(JSObject _) implements JSObject {
+  external void listen(JSFunction onState);
+  external void act(String action);
+}
+
+class _ElectronUpdater implements Updater {
+  final _UpdateBridge _bridge;
+  @override
+  final ValueNotifier<UpdateState> state = ValueNotifier(const UpdateState(UpdateStep.idle));
+
+  _ElectronUpdater(this._bridge) {
+    _bridge.listen(((JSString json) {
+      final m = jsonDecode(json.toDart) as Map;
+      state.value = UpdateState(
+        UpdateStep.values.asNameMap()[m['step']] ?? UpdateStep.idle,
+        current: '${m['current']}',
+        next: '${m['next']}',
+        percent: (m['percent'] as num).toInt(),
+        failed: m['failed'] == true,
+      );
+    }).toJS);
+  }
+  @override
+  void check() => _bridge.act('check');
+  @override
+  void download() => _bridge.act('download');
+  @override
+  void install() => _bridge.act('install');
+}
+
 /// Everything stays in this browser: the data in localStorage, lesson files in
 /// IndexedDB. Nothing is sent to a server.
 class _BrowserBackend extends Backend {
   web.IDBDatabase? _db;
   bool _warned = false;
+
+  @override
+  final Updater? updater = switch (_updateBridge) { final b? => _ElectronUpdater(b), _ => null };
 
   @override
   Future<void> init() async {

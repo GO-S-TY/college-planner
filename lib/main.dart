@@ -9,6 +9,7 @@ import 'icons.dart';
 import 'pages.dart';
 import 'store.dart';
 import 'ui.dart';
+import 'updates.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -363,6 +364,7 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1100),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!desktop) UpdateButton(store.backend.updater, padding: const EdgeInsets.only(bottom: 18)),
             _header(),
             const SizedBox(height: 32),
             buildPage(this),
@@ -500,6 +502,7 @@ class ShellState extends State<Shell> with WidgetsBindingObserver {
             ),
           ),
           const SizedBox(height: 12),
+          UpdateButton(store.backend.updater, padding: const EdgeInsets.only(bottom: 10)),
           _navItem('settings', 'gear', 'Settings'),
         ]),
       );

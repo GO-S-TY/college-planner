@@ -52,7 +52,15 @@ npm run build
 
 `npm run site` builds the website into the app, `npm start` opens it, and `npm run build` makes the installer in `desktop/dist`. Its data is kept separately from the website and the Flutter Windows app; move it with a backup.
 
+### Publish an update
+
+Double-click `Publish update.cmd` and type what changed. It raises the version, runs the tests, builds the installer and puts it on GitHub, which needs the [GitHub CLI](https://cli.github.com) signed in. Every installed app then shows an update button.
+
 Run the tests with `flutter test`.
+
+## Updates
+
+The Windows app from the download link looks for a new version on GitHub when it starts. If there is one, an **Update** button appears in the menu. Click it to download, then **Restart to update**. Your data stays. You can also check in **Settings**. Versions 1.0.0 and 1.1.0 do not have the button, so download the app once more to get it.
 
 ## Your data
 

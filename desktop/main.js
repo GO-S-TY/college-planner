@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, net, protocol, session, shell } = require('ele
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const setUpUpdates = require('./updates');
 
 const SITE = path.join(__dirname, 'site');
 // Saved data belongs to this address: changing it would hide everyone's data.
@@ -49,6 +50,7 @@ function createWindow() {
     show: false,
     backgroundColor: '#16182b',
     title: 'College Planner',
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   // only reuse the old position if that screen is still connected
   if (Number.isInteger(x) && Number.isInteger(y)) {
@@ -103,5 +105,6 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_, permission, done) => done(allowed.includes(permission)));
     protocol.handle('app', serve);
     createWindow();
+    setUpUpdates(() => win);
   });
 }

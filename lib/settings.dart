@@ -6,6 +6,7 @@ import 'main.dart';
 import 'marks.dart';
 import 'pages.dart';
 import 'ui.dart';
+import 'updates.dart';
 
 /* ======================= SETTINGS ======================= */
 
@@ -135,6 +136,10 @@ Widget settingsPage(ShellState a) {
       );
 
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (s.backend.updater case final u?) ...[
+      Panel(child: UpdateRow(u, (title, desc, button) => dataRow('download', title, desc, button))),
+      gap(),
+    ],
     coursesPanel(a),
     gap(),
     Panel(
